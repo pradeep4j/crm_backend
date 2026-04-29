@@ -1,0 +1,260 @@
+/**
+ * campaignLinkWorker.js
+ *
+ * BullMQ worker for the `campaign-link-dispatch` queue.
+ *
+ * Each job:
+ *   1. Looks up the org's connected TwilioAccount
+ *   2. Sends the form-link as a WhatsApp template message via Twilio
+ *   3. Writes / upserts a WhatsAppMessage record (mirrors _dispatchCampaignMessages)
+ *   4. Updates CampaignLink → delivery_status + sent_at  (or failure_reason on error)
+ *
+ * Start this process separately from your API server:
+ *   node src/workers/campaignLinkWorker.js
+ *
+ * Or import and call startCampaignLinkWorker() from your app bootstrap if you
+ * prefer a single-process setup.
+ */
+
+import { Worker, MetricsTime } from 'bullmq';
+import twilio                  from 'twilio';
+import { bullMQConnection } from '../../queues/eventbriteSync.queue.js';
+import { TwilioAccount } from '../../modules/communications/models/twilio.model.js';
+import { WhatsAppMessage } from '../../modules/communications/models/whatsapp.model.js';
+import CampaignLink         from '../../modules/missingCampaign/models/missingDataCampaigns.model.js';
+import { decrypt } from '../../modules/communications/services/twilio.service.js';
+
+import { CAMPAIGN_LINK_QUEUE } from '../../queues/MissingDataCampaign/formCampaign.queue.js';
+import { connectDB } from '../../config/db.js';
+
+import url from 'url';
+import path from 'path';
+
+// ─── Config ───────────────────────────────────────────────────────────────────
+
+const FORM_BASE_URL          = process.env.FRONTEND_BASE_URL + '/prize';
+const WA_TEMPLATE_CONTENT_SID = process.env.WA_FORM_LINK_TEMPLATE_SID; // HX… Content API SID
+const WA_FROM_NUMBER          = process.env.WA_FROM_NUMBER;             // E.164, no whatsapp: prefix
+
+// ─── Twilio client factory (mirrors createWhatsAppCampaign's buildTwilioClient) ─
+
+function buildTwilioClient(account) {
+  // Prefer scoped API key if available; fall back to account SID + auth token
+  if (account.apiKeyEncrypted && account.apiSecretEncrypted) {
+    return twilio(
+      decrypt(account.apiKeyEncrypted),
+      decrypt(account.apiSecretEncrypted),
+      { accountSid: decrypt(account.accountSidEncrypted) }
+    );
+  }
+
+  return twilio(
+    decrypt(account.accountSidEncrypted),
+    decrypt(account.authTokenEncrypted)
+  );
+}
+
+// ─── Job processor ────────────────────────────────────────────────────────────
+
+/**
+ * @param {import('bullmq').Job} job
+ */
+async function processCampaignLinkJob(job) {
+  const {
+    organizationId,
+    fan_id,
+    link_token,
+    campaign_id,
+    recipient,
+    jwt_token,
+    expires_at,
+    missing_fields,
+  } = job.data;
+
+  const toPhone = recipient.whatsapp || recipient.phone;
+
+  if (!toPhone) {
+    // No reachable number — mark as failed immediately, don't retry.
+    await _markFailed(link_token, 'NO_PHONE', 'Recipient has no whatsapp / phone number.');
+    return;
+  }
+
+  // ── 1. Fetch TwilioAccount for this org ──────────────────────────────────
+  const account = await TwilioAccount.findOne({
+    organizationId,
+    isConnected: true,
+  }).lean();
+
+  if (!account) {
+    // Hard fail — no Twilio credentials, no point retrying until fixed
+    await _markFailed(link_token, 'NO_TWILIO_ACCOUNT', 'No connected Twilio account for organisation.');
+    throw new Error(`[campaignLinkWorker] No connected TwilioAccount for org ${organizationId}`);
+  }
+
+  const client   = buildTwilioClient(account);
+  const fromNumber = WA_FROM_NUMBER || account.selectedNumbers?.[0];
+
+  if (!fromNumber) {
+    await _markFailed(link_token, 'NO_FROM_NUMBER', 'WA_FROM_NUMBER env var not set and no selectedNumbers on account.');
+    throw new Error('[campaignLinkWorker] No from-number configured.');
+  }
+
+  // ── 2. Build template variables ──────────────────────────────────────────
+  // Adjust variable keys to match your approved Twilio Content template.
+  // Typical shape for a "complete your profile" link template:
+  //   {{1}} = form URL
+  //   {{2}} = comma-joined list of missing fields (optional, for personalisation)
+  const formUrl = `${FORM_BASE_URL}?token=${jwt_token}`;
+
+//   const contentVariables = JSON.stringify({
+//     '1': formUrl,
+//     '2': missing_fields.join(', '),
+//   });
+
+  const contentVariables = JSON.stringify({ '1': jwt_token });
+
+  // ── 3. Send via Twilio ───────────────────────────────────────────────────
+  let msg;
+  try {
+    msg = await client.messages.create({
+      from:             `whatsapp:${fromNumber}`,
+      to:               `whatsapp:${toPhone}`,
+      contentSid:       WA_TEMPLATE_CONTENT_SID,
+      contentVariables,
+    });
+  } catch (twilioErr) {
+    // Twilio errors are transient (rate-limit, network) or permanent (bad number).
+    // BullMQ will retry based on the queue's backoff config.
+    // On final attempt, mark the link as failed.
+    const isFinalAttempt = job.attemptsMade >= (job.opts.attempts ?? 3) - 1;
+
+    if (isFinalAttempt) {
+      await _markFailed(
+        link_token,
+        `TWILIO_${twilioErr.code ?? 'ERROR'}`,
+        twilioErr.message
+      );
+    }
+
+    throw twilioErr; // let BullMQ handle the retry
+  }
+
+  // ── 4. Persist WhatsAppMessage (upsert — idempotent on providerSid) ──────
+  await WhatsAppMessage.findOneAndUpdate(
+    { organizationId, providerSid: msg.sid },
+    {
+      $set: {
+        organizationId,
+        provider:      'twilio',
+        providerSid:   msg.sid,
+        fromNumber,
+        toNumber:      toPhone,
+        ourNumber:     fromNumber,
+        contactNumber: toPhone,
+        direction:     'outbound',
+        status:        msg.status,
+        body:          msg.body || '',
+        mediaUrls:     [],
+        campaignId:    null,       // this is a transactional send, not a WhatsAppCampaign
+        fanProfileId:  fan_id,
+        sentAt:        msg.dateCreated ? new Date(msg.dateCreated) : new Date(),
+      },
+    },
+    { upsert: true, new: true }
+  );
+
+  // ── 5. Update CampaignLink → sent ────────────────────────────────────────
+  await CampaignLink.updateOne(
+    { link_token },
+    {
+      $set: {
+        delivery_status: 'sent',
+        status:          'sent',
+        sent_at:         new Date(),
+        failure_reason:  null,
+        updatedAt:       new Date(),
+      },
+    }
+  );
+
+  job.log(`Sent to whatsapp:${toPhone} — Twilio SID: ${msg.sid}`);
+}
+
+// ─── Failure helper ───────────────────────────────────────────────────────────
+
+async function _markFailed(link_token, errorCode, reason) {
+  await CampaignLink.updateOne(
+    { link_token },
+    {
+      $set: {
+        delivery_status: 'failed',
+        status:          'failed',
+        failure_reason:  `[${errorCode}] ${reason}`,
+        updatedAt:       new Date(),
+      },
+      $inc: { retry_count: 1 },
+    }
+  );
+}
+
+// ─── Worker factory ───────────────────────────────────────────────────────────
+
+export async function startCampaignLinkWorker() {
+
+  const worker = new Worker(
+    CAMPAIGN_LINK_QUEUE,
+    processCampaignLinkJob,
+    {
+      connection:  bullMQConnection,
+      concurrency: 5,  // send up to 5 messages in parallel — tune to Twilio rate limit
+      metrics: {
+        maxDataPoints: MetricsTime.ONE_WEEK,
+      },
+    }
+  );
+
+  worker.on('completed', job => {
+    console.log(`[campaignLinkWorker] ✓ Job ${job.id} completed (fan: ${job.data.fan_id})`);
+  });
+
+  worker.on('failed', (job, err) => {
+    console.error(`[campaignLinkWorker] ✗ Job ${job?.id} failed (attempt ${job?.attemptsMade}):`, err.message);
+  });
+
+  worker.on('error', err => {
+    console.error('[campaignLinkWorker] Worker error:', err);
+  });
+
+  console.log(`[campaignLinkWorker] Listening on queue "${CAMPAIGN_LINK_QUEUE}" (concurrency: 5)`);
+  return worker;
+}
+
+// ─── Standalone entrypoint ────────────────────────────────────────────────────
+// Allows:  node src/workers/campaignLinkWorker.js
+
+// if (import.meta.url === `file://${process.argv[1]}`) {
+//     try {
+//         await connectDB();
+//         await startCampaignLinkWorker();
+//     } catch (err) {
+//         console.log("[Form Campaign Worker] Error Starting Worker", err);
+//     }
+// }
+
+// ─── Standalone entrypoint ────────────────────────────────────────────────────
+// Allows:  node src/workers/campaignLinkWorker.js
+
+const __filename = url.fileURLToPath(import.meta.url);
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename)) {
+  // We wrap this in a self-executing async function just to be absolutely 
+  // safe with top-level awaits across different Node versions.
+  (async () => {
+    try {
+      await connectDB();
+      await startCampaignLinkWorker();
+    } catch (err) {
+      console.error("[Form Campaign Worker] Error Starting Worker:", err);
+    }
+  })();
+}

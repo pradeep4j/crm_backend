@@ -1,0 +1,21 @@
+==============================================================
+  CRM DATA CLEANING REPORT
+==============================================================
+  Input rows:                              1
+  Output rows (after dedup):               1
+  Duplicates removed:                      0
+
+── Transformations ───────────────────────────────────────
+  JustCall fake emails cleared:            0
+  Phones extracted from name:              0
+  Emails extracted from name:              0
+  Names normalised (casing):               0
+  Names flagged low-quality:               0
+  Phones normalised to E.164:              1
+  Invalid phones cleared:                  0
+  Rows with no identity at all:            0
+
+── Flag Frequency ────────────────────────────────────────
+
+── Sample Flagged Rows (first 20) ────────────────────────
+==============================================================

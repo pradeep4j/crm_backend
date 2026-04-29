@@ -1,0 +1,716 @@
+{
+  "name": ".",
+  "type": "folder",
+  "children": [
+    {
+      "name": ".env",
+      "type": "file"
+    },
+    {
+      "name": ".gitignore",
+      "type": "file"
+    },
+    {
+      "name": "clean_contacts.csv",
+      "type": "file"
+    },
+    {
+      "name": "clean_contacts.json",
+      "type": "file"
+    },
+    {
+      "name": "clean_contacts_for_all_payments.csv",
+      "type": "file"
+    },
+    {
+      "name": "COMPREHENSIVE_CONTEXT.md",
+      "type": "file"
+    },
+    {
+      "name": "config",
+      "type": "folder",
+      "children": [
+        {
+          "name": "db.js",
+          "type": "file"
+        },
+        {
+          "name": "logger.js",
+          "type": "file"
+        },
+        {
+          "name": "redis.js",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "name": "controllers",
+      "type": "folder",
+      "children": [
+        {
+          "name": "auth.controller.js",
+          "type": "file"
+        },
+        {
+          "name": "bookingController.js",
+          "type": "file"
+        },
+        {
+          "name": "dashboardController.js",
+          "type": "file"
+        },
+        {
+          "name": "eventbriteIntegration.controller.js",
+          "type": "file"
+        },
+        {
+          "name": "exportController.js",
+          "type": "file"
+        },
+        {
+          "name": "fanController.js",
+          "type": "file"
+        },
+        {
+          "name": "fanOverviewController.js",
+          "type": "file"
+        },
+        {
+          "name": "googleIntegration.controller.js",
+          "type": "file"
+        },
+        {
+          "name": "import.controller.js",
+          "type": "file"
+        },
+        {
+          "name": "integration.controller.js",
+          "type": "file"
+        },
+        {
+          "name": "IntegrationController.js",
+          "type": "file"
+        },
+        {
+          "name": "integrations",
+          "type": "folder",
+          "children": [
+            {
+              "name": "facebook.controller.js",
+              "type": "file"
+            },
+            {
+              "name": "instagram.controller.js",
+              "type": "file"
+            },
+            {
+              "name": "whatsapp.controller.js",
+              "type": "file"
+            }
+          ]
+        },
+        {
+          "name": "marketingHandler.js",
+          "type": "file"
+        },
+        {
+          "name": "meta.controller.js",
+          "type": "file"
+        },
+        {
+          "name": "orderController.js",
+          "type": "file"
+        },
+        {
+          "name": "ticketCheckInController.js",
+          "type": "file"
+        },
+        {
+          "name": "userController.js",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "name": "Development.md",
+      "type": "file"
+    },
+    {
+      "name": "dirToJson.js",
+      "type": "file"
+    },
+    {
+      "name": "events",
+      "type": "folder",
+      "children": [
+        {
+          "name": "crmEventHandler.js",
+          "type": "file"
+        },
+        {
+          "name": "publishCrmEvents.js",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "name": "jobs",
+      "type": "folder",
+      "children": [
+        {
+          "name": "cron.jobs.js",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "name": "middleware",
+      "type": "folder",
+      "children": [
+        {
+          "name": "auth.middleware.js",
+          "type": "file"
+        },
+        {
+          "name": "errorHandler.js",
+          "type": "file"
+        },
+        {
+          "name": "integrations",
+          "type": "folder",
+          "children": [
+            {
+              "name": "validateOAuthState.js",
+              "type": "file"
+            }
+          ]
+        },
+        {
+          "name": "upload.middleware.js",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "name": "models",
+      "type": "folder",
+      "children": [
+        {
+          "name": "bookingModel.js",
+          "type": "file"
+        },
+        {
+          "name": "campaignModel.js",
+          "type": "file"
+        },
+        {
+          "name": "Campaigns",
+          "type": "folder",
+          "children": [
+            {
+              "name": "campaign.md",
+              "type": "file"
+            },
+            {
+              "name": "campaign.schema.js",
+              "type": "file"
+            }
+          ]
+        },
+        {
+          "name": "emailProcess.model.js",
+          "type": "file"
+        },
+        {
+          "name": "eventLogModel.js",
+          "type": "file"
+        },
+        {
+          "name": "eventModel.js",
+          "type": "file"
+        },
+        {
+          "name": "fanProfile-OLD.js",
+          "type": "file"
+        },
+        {
+          "name": "fanProfile.js",
+          "type": "file"
+        },
+        {
+          "name": "integrationAccountModel.js",
+          "type": "file"
+        },
+        {
+          "name": "InteractionLog",
+          "type": "folder",
+          "children": [
+            {
+              "name": "InteractionLog.md",
+              "type": "file"
+            },
+            {
+              "name": "interactionlog.schema.js",
+              "type": "file"
+            }
+          ]
+        },
+        {
+          "name": "orderModel.js",
+          "type": "file"
+        },
+        {
+          "name": "paymentModel.js",
+          "type": "file"
+        },
+        {
+          "name": "platformAccountModel.js",
+          "type": "file"
+        },
+        {
+          "name": "platformConnectionModel.js",
+          "type": "file"
+        },
+        {
+          "name": "ticketModel.js",
+          "type": "file"
+        },
+        {
+          "name": "TicketTypeModel.js",
+          "type": "file"
+        },
+        {
+          "name": "TixmojoPhpTickets.model.js",
+          "type": "file"
+        },
+        {
+          "name": "tokenModel.js",
+          "type": "file"
+        },
+        {
+          "name": "userModel.js",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "name": "modules",
+      "type": "folder",
+      "children": [
+        {
+          "name": "email",
+          "type": "folder",
+          "children": [
+            {
+              "name": "email.controller.js",
+              "type": "file"
+            },
+            {
+              "name": "email.fetcher.js",
+              "type": "file"
+            },
+            {
+              "name": "email.parser.js",
+              "type": "file"
+            },
+            {
+              "name": "email.processor.js",
+              "type": "file"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "package-lock.json",
+      "type": "file"
+    },
+    {
+      "name": "package.json",
+      "type": "file"
+    },
+    {
+      "name": "queues",
+      "type": "folder",
+      "children": [
+        {
+          "name": "crm.queue.js",
+          "type": "file"
+        },
+        {
+          "name": "email.queue.js",
+          "type": "file"
+        },
+        {
+          "name": "import.queue.js",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "name": "routes",
+      "type": "folder",
+      "children": [
+        {
+          "name": "authRoute.js",
+          "type": "file"
+        },
+        {
+          "name": "bookingRoute.js",
+          "type": "file"
+        },
+        {
+          "name": "dashboardRoute.js",
+          "type": "file"
+        },
+        {
+          "name": "exportRoute.js",
+          "type": "file"
+        },
+        {
+          "name": "fanOverviewRoutes.js",
+          "type": "file"
+        },
+        {
+          "name": "fanRoutes.js",
+          "type": "file"
+        },
+        {
+          "name": "importRoute.js",
+          "type": "file"
+        },
+        {
+          "name": "integrationRoute.js",
+          "type": "file"
+        },
+        {
+          "name": "integrations",
+          "type": "folder",
+          "children": [
+            {
+              "name": "eventbrite.routes.js",
+              "type": "file"
+            },
+            {
+              "name": "facebook.routes.js",
+              "type": "file"
+            },
+            {
+              "name": "google.routes.js",
+              "type": "file"
+            },
+            {
+              "name": "instagram.routes.js",
+              "type": "file"
+            },
+            {
+              "name": "meta.routes.js",
+              "type": "file"
+            },
+            {
+              "name": "whatsapp.routes.js",
+              "type": "file"
+            }
+          ]
+        },
+        {
+          "name": "marketingRoute.js",
+          "type": "file"
+        },
+        {
+          "name": "orderRoutes.js",
+          "type": "file"
+        },
+        {
+          "name": "Routes.md",
+          "type": "file"
+        },
+        {
+          "name": "ticketRoutes.js",
+          "type": "file"
+        },
+        {
+          "name": "userRoute.js",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "name": "scripts",
+      "type": "folder",
+      "children": [
+        {
+          "name": "CLEANED_CSV.csv",
+          "type": "file"
+        },
+        {
+          "name": "cleaning_report.txt",
+          "type": "file"
+        },
+        {
+          "name": "clean_crm.py",
+          "type": "file"
+        },
+        {
+          "name": "clean_output.csv",
+          "type": "file"
+        },
+        {
+          "name": "importMyGuestList.js",
+          "type": "file"
+        },
+        {
+          "name": "migrateTixmojoPhp.js",
+          "type": "file"
+        },
+        {
+          "name": "parseMySQL.script.js",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "name": "server.js",
+      "type": "file"
+    },
+    {
+      "name": "services",
+      "type": "folder",
+      "children": [
+        {
+          "name": "DashboardServices",
+          "type": "folder",
+          "children": [
+            {
+              "name": "dashboardServices.js",
+              "type": "file"
+            }
+          ]
+        },
+        {
+          "name": "email.service.js",
+          "type": "file"
+        },
+        {
+          "name": "eventbrite",
+          "type": "folder",
+          "children": [
+            {
+              "name": "eventbrite.service.js",
+              "type": "file"
+            },
+            {
+              "name": "oauth.service.js",
+              "type": "file"
+            },
+            {
+              "name": "token.service.js",
+              "type": "file"
+            }
+          ]
+        },
+        {
+          "name": "fanOverviewServices",
+          "type": "folder",
+          "children": [
+            {
+              "name": "fanOverviewServices.js",
+              "type": "file"
+            }
+          ]
+        },
+        {
+          "name": "fanProfileServices",
+          "type": "folder",
+          "children": [
+            {
+              "name": "FanService.js",
+              "type": "file"
+            },
+            {
+              "name": "UpdateFanProfileOnCheckin.js",
+              "type": "file"
+            },
+            {
+              "name": "UpdateFanProfileOnOrder.js",
+              "type": "file"
+            },
+            {
+              "name": "upsertFanProfile.js",
+              "type": "file"
+            }
+          ]
+        },
+        {
+          "name": "google",
+          "type": "folder",
+          "children": [
+            {
+              "name": "oauth.service.js",
+              "type": "file"
+            },
+            {
+              "name": "youtube.service.js",
+              "type": "file"
+            }
+          ]
+        },
+        {
+          "name": "instagram",
+          "type": "folder",
+          "children": [
+            {
+              "name": "instagram.service.js",
+              "type": "file"
+            }
+          ]
+        },
+        {
+          "name": "leads.service.js",
+          "type": "file"
+        },
+        {
+          "name": "metaOAuth.service.js",
+          "type": "file"
+        },
+        {
+          "name": "post-event-processing.service.js",
+          "type": "file"
+        },
+        {
+          "name": "whatsapp.services.js",
+          "type": "file"
+        },
+        {
+          "name": "zoho-import-cleaner.service.py",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "name": "testImap.js",
+      "type": "file"
+    },
+    {
+      "name": "testOrderEvent.js",
+      "type": "file"
+    },
+    {
+      "name": "testQueue.js",
+      "type": "file"
+    },
+    {
+      "name": "testRedis.js",
+      "type": "file"
+    },
+    {
+      "name": "types",
+      "type": "folder",
+      "children": [
+        {
+          "name": "crmEvents.types.js",
+          "type": "file"
+        },
+        {
+          "name": "enums.js",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "name": "uploads",
+      "type": "folder",
+      "children": [
+        {
+          "name": "1773817188316.csv",
+          "type": "file"
+        },
+        {
+          "name": "1773817615105.csv",
+          "type": "file"
+        },
+        {
+          "name": "1773817797056.csv",
+          "type": "file"
+        },
+        {
+          "name": "1773817936528.csv",
+          "type": "file"
+        },
+        {
+          "name": "1773818210822.csv",
+          "type": "file"
+        },
+        {
+          "name": "imports",
+          "type": "folder",
+          "children": [
+            {
+              "name": "1774264040510_Contacts_2026_03_20_cleaned.csv",
+              "type": "file"
+            },
+            {
+              "name": "1774264040510_Contacts_2026_03_20_report.txt",
+              "type": "file"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "utils",
+      "type": "folder",
+      "children": [
+        {
+          "name": "crypto.js",
+          "type": "file"
+        },
+        {
+          "name": "helpers",
+          "type": "folder",
+          "children": [
+            {
+              "name": "crmEventValidator.helper.js",
+              "type": "file"
+            },
+            {
+              "name": "import.helper.js",
+              "type": "file"
+            }
+          ]
+        },
+        {
+          "name": "multer.js",
+          "type": "file"
+        },
+        {
+          "name": "tokenStore.js",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "name": "workers",
+      "type": "folder",
+      "children": [
+        {
+          "name": "crm.worker.js",
+          "type": "file"
+        },
+        {
+          "name": "import.worker.js",
+          "type": "file"
+        },
+        {
+          "name": "platformToken.worker.js",
+          "type": "file"
+        },
+        {
+          "name": "scheduler.js",
+          "type": "file"
+        }
+      ]
+    }
+  ]
+}
