@@ -33,6 +33,7 @@ import path from 'path';
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 const FORM_BASE_URL          = process.env.FRONTEND_BASE_URL + '/prize';
+// const FORM_BASE_URL          = 'https://bollywoodclubx.com/prize';
 const WA_TEMPLATE_CONTENT_SID = process.env.WA_FORM_LINK_TEMPLATE_SID; // HX… Content API SID
 const WA_FROM_NUMBER          = process.env.WA_FROM_NUMBER;             // E.164, no whatsapp: prefix
 

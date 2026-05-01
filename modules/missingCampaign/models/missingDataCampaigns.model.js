@@ -3,7 +3,7 @@ const { Schema, model, Types } = mongoose;
 
 const CampaignLinkSchema = new Schema({
   // Campaign context
-  campaign_id:          { type: Types.ObjectId, ref: 'Campaign', required: true },
+  campaign_id:          { type: Types.ObjectId, ref: 'Campaign', required: false },
   campaign_version:     { type: String },
   message_template_id:  { type: String },
 
@@ -44,9 +44,12 @@ const CampaignLinkSchema = new Schema({
   // Lifecycle status
   status: {
     type: String,
-    enum: ['pending', 'delivered', 'opened', 'form_submitted', 'rewarded', 'expired', 'failed'],
+    enum: ['pending', 'delivered', 'opened', 'form_submitted', 'rewarded', 'expired', 'failed', 'deleted'],
     default: 'pending',
   },
+
+  // Soft delete timestamp — set when status transitions to 'deleted'
+  deleted_at: { type: Date, default: null },
 
   // Reward
   reward_status:   { type: String, enum: ['not_issued', 'issued', 'failed'], default: 'not_issued' },

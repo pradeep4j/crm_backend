@@ -1,5 +1,6 @@
-import fs   from "fs";
-import path from "path";
+import fs       from "fs";
+import path     from "path";
+import mongoose from "mongoose";
 
 import { FanProfile } from "../../../models/fanProfile.js";
 import CampaignLink from "../models/missingDataCampaigns.model.js";
@@ -43,73 +44,6 @@ const CATEGORY_LOCATION_MAP = {
  * Creates a signed form URL for a given fan.
  * Validates the fan exists before issuing a token.
  */
-// export async function generateFormUrl(req, res) {
-//   try {
-//     // 1. Extract organization ID from standard headers
-//     const organizationId = req.headers['x-organization-id'] || req.headers['organization-id'];
-
-//     if (!organizationId) {
-//       return res.status(400).json({ error: "Organization ID is required in headers." });
-//     }
-
-//     // 2. Build the query to find only fans with missing data for this org
-//     const incompleteDataQuery = {
-//       organizationId,
-//       $or: [
-//         // Check for missing, null, or empty string fields
-//         { displayName: { $in: [null, ""] } },
-//         { displayName: { $exists: false } },
-//         { email: { $in: [null, ""] } },
-//         { email: { $exists: false } },
-//         { phone: { $in: [null, ""] } },
-//         { phone: { $exists: false } },
-//         { dob: { $in: [null, ""] } },
-//         { dob: { $exists: false } },
-//         { gender: { $in: [null, ""] } },
-//         { gender: { $exists: false } },
-//         // Check for location being an empty array, null, or non-existent
-//         { location: { $size: 0 } },
-//         { location: { $in: [null] } },
-//         { location: { $exists: false } }
-//       ]
-//     };
-
-//     // 3. Fetch only the fans that actually need a form
-//     const fansToUpdate = await FanProfile.find(incompleteDataQuery).lean();
-
-//     // If no fans are missing data, return early
-//     if (!fansToUpdate.length) {
-//       return res.status(200).json({ 
-//         message: "All fans have complete profiles. No forms generated.",
-//         forms: [] 
-//       });
-//     }
-
-//     // 4. Generate the tokens and URLs dynamically for the matched fans
-//     const generatedForms = fansToUpdate.map(fan => {
-//       const token = createFormToken(fan._id);
-//       return {
-//         fanId: fan._id,
-//         formUrl: `${FORM_BASE_URL}?token=${token}`,
-//         token,
-//       };
-//     });
-
-//     // 5. Return the bulk payload
-//     return res.status(201).json({
-//       message: `Successfully generated forms for ${generatedForms.length} fans.`,
-//     //   forms: generatedForms
-//     });
-
-//   } catch (err) {
-//     console.error("[generateFormUrl]", err);
-//     return res.status(500).json({ error: "Failed to generate form URLs." });
-//   }
-// }
-
-
-// ─── Medium resolution config ─────────────────────────────────────────────────
-// Priority order. Uncomment / reorder to enable additional mediums.
 
 const MEDIUM_RESOLVERS = [
   {
@@ -143,6 +77,182 @@ function getMissingFields(fan) {
 }
 
 // ─── Controller ───────────────────────────────────────────────────────────────
+// export async function generateFormUrl(req, res) {
+//   try {
+//     const organizationId = req.headers['x-organization-id'] || req.headers['organization-id'];
+//     if (!organizationId) {
+//       return res.status(400).json({ error: 'Organization ID is required in headers.' });
+//     }
+
+//     const campaign_id = CAMPAIGN_ID;
+//     // if (!campaign_id) {
+//     //   return res.status(500).json({ error: 'DEFAULT_CAMPAIGN_ID env var is not set.' });
+//     // }
+
+//     // Optional campaign metadata from body (for versioning / templates)
+//     const { campaign_version, message_template_id } = req.body ?? {};
+
+//     // 1. Fetch fans with incomplete profiles
+//     const incompleteDataQuery = {
+//       organizationId,
+//       $or: [
+//         { displayName: { $in: [null, ''] } }, { displayName: { $exists: false } },
+//         { email:       { $in: [null, ''] } }, { email:       { $exists: false } },
+//         { phone:       { $in: [null, ''] } }, { phone:       { $exists: false } },
+//         { dob:         { $in: [null, ''] } }, { dob:         { $exists: false } },
+//         { gender:      { $in: [null, ''] } }, { gender:      { $exists: false } },
+//         { location: { $size: 0 } },
+//         { location: { $in: [null] } },
+//         { location: { $exists: false } },
+//       ],
+//     };
+
+//     const fansToUpdate = await FanProfile.find(incompleteDataQuery).lean();
+
+//     if (!fansToUpdate.length) {
+//       return res.status(200).json({
+//         message: 'All fans have complete profiles. No forms generated.',
+//         counts: { created: 0, soft_deleted: 0 },
+//       });
+//     }
+
+//     // 2. Find all existing active links for this campaign in one shot
+//     const fanIds = fansToUpdate.map(f => f._id);
+
+//     const existingActiveLinks = await CampaignLink.find({
+//       campaign_id,
+//       fan_id: { $in: fanIds },
+//       status: { $nin: ['expired', 'failed', 'deleted'] },
+//     })
+//       .select('_id fan_id')
+//       .lean();
+
+//     // fan_id → existing link _id (for soft delete)
+//     const existingLinkMap = new Map(
+//       existingActiveLinks.map(l => [l.fan_id.toString(), l._id])
+//     );
+
+//     // 3. Classify fans — silently skip those with no reachable medium
+//     const toProcess = [];
+
+//     for (const fan of fansToUpdate) {
+//       const resolved = resolveMedium(fan);
+//       if (!resolved) continue; // silent skip
+//       toProcess.push({ fan, resolved });
+//     }
+
+//     if (!toProcess.length) {
+//       return res.status(200).json({
+//         message: 'No fans with a reachable medium found.',
+//         counts: { created: 0, soft_deleted: 0 },
+//       });
+//     }
+
+//     // 4. Build bulk ops:
+//     //    a) soft-delete existing active links
+//     //    b) insert fresh links
+//     const now         = new Date();
+//     const softDeletes = [];
+//     const inserts     = [];
+
+//     for (const { fan, resolved } of toProcess) {
+//       const fanIdStr = fan._id.toString();
+
+//       // Soft-delete previous active link if one exists
+//       if (existingLinkMap.has(fanIdStr)) {
+//         softDeletes.push({
+//           updateOne: {
+//             filter: { _id: existingLinkMap.get(fanIdStr) },
+//             update: {
+//               $set: {
+//                 status:    'deleted',
+//                 updatedAt: now,
+//               },
+//             },
+//           },
+//         });
+//       }
+
+//       // Build fresh link
+//       const missing_fields = getMissingFields(fan);
+//       const token          = createFormToken(fan._id);
+//       const payload        = verifyFormToken(token);
+//       const expires_at     = new Date(payload.exp * 1000);
+//       const link_token     = `${fan._id}-${Date.now()}`;
+
+//       const recipient = {
+//         phone:    resolved.medium === 'whatsapp' ? resolved.value : undefined,
+//         email:    resolved.medium === 'email'    ? resolved.value : undefined,
+//         whatsapp: resolved.medium === 'whatsapp' ? resolved.value : undefined,
+//       };
+
+//       inserts.push({
+//         insertOne: {
+//           document: {
+//             campaign_id,
+//             campaign_version,
+//             message_template_id,
+//             fan_id:             fan._id,
+//             recipient,
+//             missing_fields,
+//             link_token,
+//             jwt_token:          token,
+//             expires_at,
+//             medium:             resolved.medium,
+//             delivery_status:    'queued',
+//             status:             'pending',
+//             reward_status:      'not_issued',
+//             retry_count:        0,
+//             failure_reason:     null,
+//             sent_at:            null,
+//             link_clicked_at:    null,
+//             click_count:        0,
+//             form_opened_at:     null,
+//             form_submitted_at:  null,
+//             submission_payload: null,
+//             reward_issued_at:   null,
+//             tickets:            [],
+//             createdAt:          now,
+//             updatedAt:          now,
+//           },
+//         },
+//       });
+//     }
+
+//     // 5. Execute soft deletes first, then inserts — separately so a delete
+//     //    failure doesn't silently swallow insert errors in the same batch.
+//     let softDeletedCount = 0;
+//     if (softDeletes.length) {
+//       const deleteResult = await CampaignLink.bulkWrite(softDeletes, { ordered: false });
+//       softDeletedCount   = deleteResult.modifiedCount;
+//     }
+
+//     let createdCount = 0;
+//     if (inserts.length) {
+//       const insertResult = await CampaignLink.bulkWrite(inserts, { ordered: false });
+//       createdCount       = insertResult.insertedCount;
+//     }
+
+//     // 6. Queue Insert 
+
+//     await enqueueCampaignLinks(inserts, organizationId);
+
+//     // ─────────────────────────────────────────────────────────────────────────
+
+//     return res.status(201).json({
+//       message: `Generated ${createdCount} campaign links.`,
+//       counts: {
+//         created:      createdCount,
+//         soft_deleted: softDeletedCount,
+//       },
+//     });
+
+//   } catch (err) {
+//     console.error('[generateFormUrl]', err);
+//     return res.status(500).json({ error: 'Failed to generate form URLs.' });
+//   }
+// }
+
 export async function generateFormUrl(req, res) {
   try {
     const organizationId = req.headers['x-organization-id'] || req.headers['organization-id'];
@@ -150,13 +260,14 @@ export async function generateFormUrl(req, res) {
       return res.status(400).json({ error: 'Organization ID is required in headers.' });
     }
 
-    const campaign_id = CAMPAIGN_ID;
-    // if (!campaign_id) {
+    // if (!CAMPAIGN_ID) {
     //   return res.status(500).json({ error: 'DEFAULT_CAMPAIGN_ID env var is not set.' });
     // }
+    const campaign_id = new mongoose.Types.ObjectId(CAMPAIGN_ID);
 
-    // Optional campaign metadata from body (for versioning / templates)
-    const { campaign_version, message_template_id } = req.body ?? {};
+    // Optional campaign metadata and location filters from body
+    // Expecting req.body.locationFilter to look like: { cities: ["sydney"], states: ["Victoria"] }
+    const { campaign_version, message_template_id, locationFilter } = req.body ?? {};
 
     // 1. Fetch fans with incomplete profiles
     const incompleteDataQuery = {
@@ -173,11 +284,31 @@ export async function generateFormUrl(req, res) {
       ],
     };
 
+    // --- Apply location filtering if present ---
+    if (locationFilter && (locationFilter.cities?.length || locationFilter.states?.length)) {
+      const locationConditions = [];
+
+      // Map strings to case-insensitive regexes to ensure "sydney" matches "Sydney"
+      if (locationFilter.cities?.length) {
+        const cityRegexes = locationFilter.cities.map(city => new RegExp(`^${city}$`, 'i'));
+        locationConditions.push({ 'location.city': { $in: cityRegexes } });
+      }
+
+      if (locationFilter.states?.length) {
+        const stateRegexes = locationFilter.states.map(state => new RegExp(`^${state}$`, 'i'));
+        locationConditions.push({ 'location.state': { $in: stateRegexes } });
+      }
+
+      // Add to query using $and so it combines with the existing missing fields $or
+      incompleteDataQuery.$and = [{ $or: locationConditions }];
+    }
+    // ------------------------------------------------
+
     const fansToUpdate = await FanProfile.find(incompleteDataQuery).lean();
 
     if (!fansToUpdate.length) {
       return res.status(200).json({
-        message: 'All fans have complete profiles. No forms generated.',
+        message: 'All fans have complete profiles or no fans match the location filters. No forms generated.',
         counts: { created: 0, soft_deleted: 0 },
       });
     }
@@ -231,8 +362,9 @@ export async function generateFormUrl(req, res) {
             filter: { _id: existingLinkMap.get(fanIdStr) },
             update: {
               $set: {
-                status:    'deleted',
-                updatedAt: now,
+                status:     'deleted',
+                deleted_at: now,
+                updatedAt:  now,
               },
             },
           },
@@ -299,34 +431,10 @@ export async function generateFormUrl(req, res) {
       createdCount       = insertResult.insertedCount;
     }
 
+    // 6. Queue Insert — pass plain documents, not bulkWrite op wrappers
+    const insertedDocs = inserts.map(op => op.insertOne.document);
     await enqueueCampaignLinks(inserts, organizationId);
 
-    // 6. ─── Queue placeholder ─────────────────────────────────────────────────
-    // TODO: push each new link into your delivery queue here.
-    // The inserted documents are in `inserts` — pull from insertOne.document.
-    //
-    // Shape expected by queue worker:
-    // {
-    //   fan_id:     ObjectId,
-    //   link_token: string,
-    //   medium:     'whatsapp' | 'email',
-    //   recipient:  { phone?, email?, whatsapp? },
-    //   expires_at: Date,
-    // }
-    //
-    // Example (BullMQ):
-    // await campaignQueue.addBulk(
-    //   inserts.map(op => ({
-    //     name: 'send-form-link',
-    //     data: {
-    //       fan_id:     op.insertOne.document.fan_id,
-    //       link_token: op.insertOne.document.link_token,
-    //       medium:     op.insertOne.document.medium,
-    //       recipient:  op.insertOne.document.recipient,
-    //       expires_at: op.insertOne.document.expires_at,
-    //     },
-    //   }))
-    // );
     // ─────────────────────────────────────────────────────────────────────────
 
     return res.status(201).json({
@@ -443,7 +551,7 @@ export async function getAutofillData(req, res) {
  
     // ── 3. Fetch the fan document ──────────────────────────────────────────
     const fan = await FanProfile.findById(fanId)
-      .select("name email phone location dob gender")
+      .select("displayName email phone location dob gender")
       .lean();
  
     if (!fan) {
@@ -456,7 +564,7 @@ export async function getAutofillData(req, res) {
     // ── 4. Return autofill data ────────────────────────────────────────────
     return res.status(200).json({
       autofill: {
-        name:     fan.name ?? "",
+        name:     fan.displayName ?? "",
         email:    fan.email ?? "",
         phone:    fan.phone ?? "",
         location: fan.location ?? "",
