@@ -18,7 +18,7 @@ import dashboardRoutes from './routes/dashboardRoute.js';
 import integrateRoutes from './routes/integrationRoute.js';
 import metaRoute from './routes/integrations/meta.routes.js';
 import whatsappRoute from './routes/integrations/whatsapp.routes.js';
-import campaignRoute from './routes/campaign.routes.js';
+import campaignRoute from './modules/campaign/index.js';
 import tagRoutes from './routes/tag.routes.js';
 import organizationRoutes from './routes/organization.routes.js'
 import formRoutes from './routes/form.routes.js';

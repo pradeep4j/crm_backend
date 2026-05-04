@@ -7,11 +7,13 @@ import templateRoutes        from './routes/template.routes.js';
 import sendLogRoutes         from './routes/sendLog.routes.js';
 import engagementRoutes      from './routes/engagement.routes.js';
 import attributionRoutes     from './routes/attribution.routes.js';
+import { protect } from '../../middleware/auth.middleware.js';
 
 const router = Router();
+router.use(protect);
 
-router.use('/campaigns', campaignRoutes);
-router.use('/campaigns/:campaignId/messages', campaignMessageRoutes);
+router.use('/', campaignRoutes);
+router.use('/:campaignId/messages', campaignMessageRoutes);
 router.use('/segments', segmentRoutes);
 router.use('/templates', templateRoutes);
 router.use('/send-logs', sendLogRoutes);

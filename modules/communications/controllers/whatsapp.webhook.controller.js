@@ -32,6 +32,7 @@ import { TwilioAccount } from '../models/twilio.model.js';
 import { WhatsAppMessage }   from '../models/whatsapp.model.js';
 import { decrypt }           from '../services/twilio.service.js';
 import crypto from 'crypto';
+import { FanProfile } from '../../../models/fanProfile.js';
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 /** Delivery statuses that originate from Twilio status callbacks (not inbound msgs). */
@@ -153,6 +154,43 @@ function emitSocketEvent(req, event, payload, room) {
 
 // ─── Sub-handlers ─────────────────────────────────────────────────────────────
 
+function normalizeInboundText(text = '') {
+  return String(text).trim().toLowerCase();
+}
+
+function getWhatsappConsentAction(reqBody) {
+  const optOutType = String(reqBody.OptOutType || '').trim().toUpperCase();
+  const text = normalizeInboundText(reqBody.Body);
+
+  const optOutKeywords = new Set([
+    'stop',
+    'unsubscribe',
+    'end',
+    'quit',
+    'stopall',
+    'revoke',
+    'optout',
+    'cancel'
+  ]);
+
+  const optInKeywords = new Set([
+    'start',
+    'unstop',
+    'yes',
+    'subscribe'
+  ]);
+
+  // Prefer Twilio Advanced Opt-Out signal if available
+  if (optOutType === 'STOP') return 'opt_out';
+  if (optOutType === 'START') return 'opt_in';
+
+  // Fallback to body text
+  if (optOutKeywords.has(text)) return 'opt_out';
+  if (optInKeywords.has(text)) return 'opt_in';
+
+  return 'none';
+}
+
 /**
  * Processes an inbound WhatsApp message from a customer.
  *
@@ -165,6 +203,75 @@ function emitSocketEvent(req, event, payload, room) {
  *   2. Upsert WhatsAppMessage (idempotent via providerSid).
  *   3. Emit Socket.io `whatsapp:new_message` event.
  */
+// async function handleInboundMessage(req, account, res) {
+//   const {
+//     MessageSid,
+//     From,
+//     To,
+//     Body        = '',
+//     NumMedia    = '0',
+//     ProfileName = '',
+//   } = req.body;
+
+//   const contactNumber = stripWaPrefix(From);   // customer's number
+//   const ourNumber     = stripWaPrefix(To);     // our Twilio WhatsApp number
+
+//   // ── Collect media URLs ───────────────────────────────────────────────────
+//   const mediaCount = parseInt(NumMedia, 10) || 0;
+//   const mediaUrls  = [];
+//   for (let i = 0; i < mediaCount; i++) {
+//     const url = req.body[`MediaUrl${i}`];
+//     if (url) mediaUrls.push(url);
+//   }
+
+//   // ── Upsert log record ────────────────────────────────────────────────────
+//   const upsertedMessage = await WhatsAppMessage.findOneAndUpdate(
+//     {
+//       organizationId: account.organizationId,
+//       providerSid:    MessageSid,
+//     },
+//     {
+//       $setOnInsert: {
+//         // Only set these fields on first insert; a duplicate webhook should
+//         // not overwrite content that may have been annotated by the app.
+//         organizationId: account.organizationId,
+//         provider:       'twilio',
+//         providerSid:    MessageSid,
+//         fromNumber:     contactNumber,
+//         toNumber:       ourNumber,
+//         ourNumber,
+//         contactNumber,
+//         direction:      'inbound',
+//         body:           Body,
+//         mediaUrls,
+//         displayName:    ProfileName || contactNumber,
+//         sentAt:         new Date(),
+//         status:         'received',
+//         raw:            req.body,   // store full payload for debugging
+//       },
+//     },
+//     { upsert: true, new: true }
+//   );
+
+//   // ── Real-time push ───────────────────────────────────────────────────────
+//   // Emit to a room named after the org so only relevant clients receive it.
+//   emitSocketEvent(
+//     req,
+//     'whatsapp:new_message',
+//     {
+//       message:        upsertedMessage.toObject(),
+//       organizationId: account.organizationId,
+//     },
+//     `org:${account.organizationId}`,
+//   );
+
+//   console.info(
+//     `[WhatsApp Webhook] Inbound message ${MessageSid} from ${contactNumber} → ${ourNumber}`,
+//   );
+
+//   return ackTwilio(res);
+// }
+
 async function handleInboundMessage(req, account, res) {
   const {
     MessageSid,
@@ -181,6 +288,7 @@ async function handleInboundMessage(req, account, res) {
   // ── Collect media URLs ───────────────────────────────────────────────────
   const mediaCount = parseInt(NumMedia, 10) || 0;
   const mediaUrls  = [];
+
   for (let i = 0; i < mediaCount; i++) {
     const url = req.body[`MediaUrl${i}`];
     if (url) mediaUrls.push(url);
@@ -190,39 +298,78 @@ async function handleInboundMessage(req, account, res) {
   const upsertedMessage = await WhatsAppMessage.findOneAndUpdate(
     {
       organizationId: account.organizationId,
-      providerSid:    MessageSid,
+      providerSid: MessageSid,
     },
     {
       $setOnInsert: {
-        // Only set these fields on first insert; a duplicate webhook should
-        // not overwrite content that may have been annotated by the app.
         organizationId: account.organizationId,
-        provider:       'twilio',
-        providerSid:    MessageSid,
-        fromNumber:     contactNumber,
-        toNumber:       ourNumber,
+        provider: 'twilio',
+        providerSid: MessageSid,
+        fromNumber: contactNumber,
+        toNumber: ourNumber,
         ourNumber,
         contactNumber,
-        direction:      'inbound',
-        body:           Body,
+        direction: 'inbound',
+        body: Body,
         mediaUrls,
-        displayName:    ProfileName || contactNumber,
-        sentAt:         new Date(),
-        status:         'received',
-        raw:            req.body,   // store full payload for debugging
+        displayName: ProfileName || contactNumber,
+        sentAt: new Date(),
+        status: 'received',
+        raw: req.body,
       },
     },
     { upsert: true, new: true }
   );
 
+  // ── WhatsApp STOP opt-out handling ────────────────────────────────────────
+  const inboundText = Body.trim().toLowerCase();
+  const consentAction = getWhatsappConsentAction(req.body);
+
+  if (consentAction === 'opt_out' || consentAction === 'opt_in') {
+    const phoneCandidates = [
+      contactNumber,
+      contactNumber.startsWith('+') ? contactNumber.slice(1) : `+${contactNumber}`,
+    ];
+
+    const whatsappOptIn = consentAction === 'opt_in';
+
+    try {
+      const consentResult = await FanProfile.updateMany(
+        {
+          organizationId: account.organizationId,
+          deletedAt: null,
+          $or: [
+            { phone: { $in: phoneCandidates } },
+            { phones: { $in: phoneCandidates } },
+          ],
+        },
+        {
+          $set: {
+            'consent.whatsappOptIn': whatsappOptIn,
+            'consent.consentedAt': whatsappOptIn ? new Date() : undefined,
+          },
+        }
+      );
+
+      console.info(
+        `[WhatsApp Webhook] ${consentAction} from ${contactNumber}. Updated ${consentResult.modifiedCount} fan profile(s).`
+      );
+    } catch (consentError) {
+      console.error(
+        `[WhatsApp Webhook] Failed to update WhatsApp consent for ${contactNumber}:`,
+        consentError
+      );
+    }
+  }
+
   // ── Real-time push ───────────────────────────────────────────────────────
-  // Emit to a room named after the org so only relevant clients receive it.
   emitSocketEvent(
     req,
     'whatsapp:new_message',
     {
-      message:        upsertedMessage.toObject(),
+      message: upsertedMessage.toObject(),
       organizationId: account.organizationId,
+      optOut: inboundText === 'stop',
     },
     `org:${account.organizationId}`,
   );

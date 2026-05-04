@@ -7,6 +7,7 @@ import {
   deleteCampaign,
   updateCampaignStatus,
 } from '../controllers/campaign.controller.js';
+import { getAudienceCount } from '../../communications/controllers/audience.controller.js';
 
 const router = Router();
 
@@ -27,5 +28,9 @@ router.delete('/:id', deleteCampaign);
 
 // PATCH  /campaigns/:id/status
 router.patch('/:id/status', updateCampaignStatus);
+
+// GET   /campaigns/audience/count
+router.get('/audience/count', getAudienceCount);
+
 
 export default router;

@@ -24,10 +24,17 @@ import { FanProfile } from '../../../models/fanProfile.js'; // Adjust path
 //     }
 
 //     // 3. Dropdown Filters
+//     // --- UPDATED: Handle single string or array of locations ---
 //     if (location) {
-//       // Case-insensitive match against the city
-//       matchStage['location.city'] = new RegExp(location, 'i');
+//       // Normalize to an array (Express parses singular query params as strings, and multiple as arrays)
+//       const locationsArray = Array.isArray(location) ? location : [location];
+      
+//       // Map strings to case-insensitive regexes (exact match via ^ and $)
+//       const cityRegexes = locationsArray.map(loc => new RegExp(`^${loc}$`, 'i'));
+      
+//       matchStage['location.city'] = { $in: cityRegexes };
 //     }
+//     // -----------------------------------------------------------
 
 //     if (eventsAttended === 'true') {
 //       // Matches the root boolean field in your schema
@@ -56,60 +63,79 @@ import { FanProfile } from '../../../models/fanProfile.js'; // Adjust path
 
 export async function getAudienceCount(req, res) {
   try {
-    const organizationId = req.headers['x-organization-id'] || req.user.organizationId;
-    const { campaignType, location, eventsAttended, vipPurchase, recurringUsers } = req.query;
+    const organizationId =
+      req.headers['x-organization-id'] || req.user.organizationId;
 
-    // 1. Base Match: Ensure they belong to the org and aren't deleted
-    const matchStage = { 
+    const {
+      campaignType,
+      medium = 'whatsapp',
+      location,
+      eventsAttended,
+      vipPurchase,
+      recurringUsers
+    } = req.query;
+
+    const allowedMediums = ['email', 'sms', 'whatsapp'];
+
+    // Prefer medium, fallback to old campaignType, default whatsapp
+    const rawMedium = String(medium || campaignType || 'whatsapp').toLowerCase();
+
+    const selectedMedium = allowedMediums.includes(rawMedium)
+      ? rawMedium
+      : 'whatsapp';
+
+    const contactField = selectedMedium === 'email' ? 'email' : 'phone';
+    const consentField = `consent.${selectedMedium}OptIn`;
+
+    const totalMatch = {
       organizationId: new mongoose.Types.ObjectId(organizationId),
-      deletedAt: null 
+      deletedAt: null,
+
+      // Must be reachable for selected medium
+      [contactField]: { $exists: true, $gt: '' }
     };
 
-    // 2. Campaign Type Filters (Contactability & Consent)
-    if (campaignType === 'email') {
-      matchStage.email = { $exists: true, $gt: "" };
-      matchStage['consent.emailOptIn'] = true;
-    } else if (campaignType === 'sms' || campaignType === 'whatsapp') {
-      matchStage.phone = { $exists: true, $gt: "" };
-      if (campaignType === 'sms') {
-        matchStage['consent.smsOptIn'] = true;
-      }
-    }
-
-    // 3. Dropdown Filters
-    // --- UPDATED: Handle single string or array of locations ---
     if (location) {
-      // Normalize to an array (Express parses singular query params as strings, and multiple as arrays)
       const locationsArray = Array.isArray(location) ? location : [location];
-      
-      // Map strings to case-insensitive regexes (exact match via ^ and $)
-      const cityRegexes = locationsArray.map(loc => new RegExp(`^${loc}$`, 'i'));
-      
-      matchStage['location.city'] = { $in: cityRegexes };
+
+      const cityRegexes = locationsArray.map(
+        loc => new RegExp(`^${loc}$`, 'i')
+      );
+
+      totalMatch['location.city'] = { $in: cityRegexes };
     }
-    // -----------------------------------------------------------
 
     if (eventsAttended === 'true') {
-      // Matches the root boolean field in your schema
-      matchStage.hasAttended = true; 
+      totalMatch.hasAttended = true;
     }
 
     if (vipPurchase === 'true') {
-      // Matches the root boolean field in your schema
-      matchStage.vip = true;
+      totalMatch.vip = true;
     }
 
     if (recurringUsers === 'true') {
-      // Using the precomputed metrics from your schema
-      matchStage['metrics.totalOrders'] = { $gte: 2 };
+      totalMatch['metrics.totalOrders'] = { $gte: 2 };
     }
 
-    // 4. Execute a fast count document query
-    const count = await FanProfile.countDocuments(matchStage);
+    const optInMatch = {
+      ...totalMatch,
+      [consentField]: true
+    };
 
-    return res.status(200).json({ count });
+    const [total, optIns] = await Promise.all([
+      FanProfile.countDocuments(totalMatch),
+      FanProfile.countDocuments(optInMatch)
+    ]);
+
+    return res.status(200).json({
+      count: optIns,
+      optOut: total - optIns,
+      medium: selectedMedium
+    });
   } catch (error) {
     console.error('[Audience] Count error:', error);
-    return res.status(500).json({ message: 'Failed to fetch audience count' });
+    return res.status(500).json({
+      message: 'Failed to fetch audience count'
+    });
   }
 }
