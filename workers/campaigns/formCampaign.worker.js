@@ -135,7 +135,8 @@ async function processCampaignLinkJob(job) {
     const fan = await FanProfile.findById(fan_id).select('displayName').lean();
     const candidate = fan?.displayName?.trim();
     if (isValidName(candidate)) {
-      fanName = candidate;
+      const firstName = candidate.split(/\s+/)[0];
+      fanName = firstName.charAt(0).toUpperCase() + firstName.slice(1).toLowerCase();
     } else {
       job.log(`[campaignLinkWorker] Discarding displayName "${candidate}" for fan ${fan_id} — failed validation.`);
     }
