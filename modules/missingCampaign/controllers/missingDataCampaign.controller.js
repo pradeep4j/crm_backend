@@ -290,7 +290,7 @@ export async function getAutofillData(req, res) {
     // ── 1. Check if token has already been used ────────────────────────────
     const tokenUsage = await checkTokenUsage(token);
     if (tokenUsage) {
-      return res.status(200).json({
+      return res.status(400).json({
         error:   "TOKEN_ALREADY_USED",
         message: "This form has already been completed. You cannot submit it again.",
         submittedAt: tokenUsage.used_at,
@@ -510,9 +510,17 @@ export async function submitFormResponse(req, res) {
         formattedLocation = [{ city: location.trim(), state: "", country: "" }];
       }
     }
+
+    let formattedDob = null;
+
+    if (dob && dob.includes('/')) {
+      const [day, month, year] = dob.split('/');
+      // Reassign it in the format Mongoose loves
+      formattedDob = `${year}-${month}-${day}`;
+    }
  
     const profilePatch = {};
-    const fieldMap = { name, email, phone, location: formattedLocation, dob, gender };
+    const fieldMap = { displayName: name, email, phone, location: formattedLocation, dob: formattedDob, gender };
  
     for (const [field, value] of Object.entries(fieldMap)) {
       if (value === null || value === undefined) continue;
