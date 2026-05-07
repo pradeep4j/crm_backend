@@ -1,0 +1,184 @@
+==============================================================
+  CRM DATA CLEANING REPORT
+==============================================================
+  Input rows:                        133,218
+  Output rows (after dedup):         123,543
+  Duplicates removed:                  9,675
+
+── Transformations ───────────────────────────────────────
+  JustCall fake emails cleared:        5,964
+  Phones extracted from name:          5,954
+  Emails extracted from name:             62
+  Names normalised (casing):          21,064
+  Names flagged low-quality:           2,578
+  Phones normalised to E.164:        122,523
+  Invalid phones cleared:                 38
+  Rows with no identity at all:           76
+
+── Flag Frequency ────────────────────────────────────────
+  justcall_email_cleared                          500
+  phone_extracted_from_name                       495
+  low_quality_name                                  4
+
+── Sample Flagged Rows (first 20) ────────────────────────
+  [zcrm_76480000000276183]
+    flags:           justcall_email_cleared, low_quality_name
+    original name:   New JustCall Contact
+    original email:  6584683952@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6584683952
+
+  [zcrm_76480000000276309]
+    flags:           justcall_email_cleared, phone_extracted_from_name
+    original name:   + 6598808199
+    original email:  6598808199@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6598808199
+
+  [zcrm_76480000000276333]
+    flags:           justcall_email_cleared, phone_extracted_from_name
+    original name:   + 6589380289
+    original email:  6589380289@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6589380289
+
+  [zcrm_76480000000276346]
+    flags:           justcall_email_cleared, phone_extracted_from_name
+    original name:   + 6583350850
+    original email:  6583350850@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6583350850
+
+  [zcrm_76480000000276356]
+    flags:           justcall_email_cleared, phone_extracted_from_name
+    original name:   + 6592370744
+    original email:  6592370744@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6592370744
+
+  [zcrm_76480000000276361]
+    flags:           justcall_email_cleared, phone_extracted_from_name
+    original name:   + 6583583522
+    original email:  6583583522@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6583583522
+
+  [zcrm_76480000000278013]
+    flags:           justcall_email_cleared, low_quality_name
+    original name:   New JustCall Contact
+    original email:  6591540645@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6591540645
+
+  [zcrm_76480000000278039]
+    flags:           justcall_email_cleared, phone_extracted_from_name
+    original name:   + 6597233386
+    original email:  6597233386@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6597233386
+
+  [zcrm_76480000000278049]
+    flags:           justcall_email_cleared, phone_extracted_from_name
+    original name:   + 6597736167
+    original email:  6597736167@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6597736167
+
+  [zcrm_76480000000278060]
+    flags:           justcall_email_cleared, phone_extracted_from_name
+    original name:   + 6594863563
+    original email:  6594863563@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6594863563
+
+  [zcrm_76480000000278065]
+    flags:           justcall_email_cleared, phone_extracted_from_name
+    original name:   + 6591551246
+    original email:  6591551246@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6591551246
+
+  [zcrm_76480000000278076]
+    flags:           justcall_email_cleared, phone_extracted_from_name
+    original name:   + 6581104705
+    original email:  6581104705@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6581104705
+
+  [zcrm_76480000000278089]
+    flags:           justcall_email_cleared, phone_extracted_from_name
+    original name:   + 6585814797
+    original email:  6585814797@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6585814797
+
+  [zcrm_76480000000278094]
+    flags:           justcall_email_cleared, phone_extracted_from_name
+    original name:   + 6591830493
+    original email:  6591830493@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6591830493
+
+  [zcrm_76480000000278115]
+    flags:           justcall_email_cleared, phone_extracted_from_name
+    original name:   + 6598803151
+    original email:  6598803151@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6598803151
+
+  [zcrm_76480000000278135]
+    flags:           justcall_email_cleared, phone_extracted_from_name
+    original name:   + 6590087923
+    original email:  6590087923@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6590087923
+
+  [zcrm_76480000000279055]
+    flags:           justcall_email_cleared, phone_extracted_from_name
+    original name:   + 6597300470
+    original email:  6597300470@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6597300470
+
+  [zcrm_76480000000279062]
+    flags:           justcall_email_cleared, phone_extracted_from_name
+    original name:   + 6598233386
+    original email:  6598233386@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6598233386
+
+  [zcrm_76480000000279104]
+    flags:           justcall_email_cleared, phone_extracted_from_name
+    original name:   + 6589444611
+    original email:  6589444611@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6589444611
+
+  [zcrm_76480000000279112]
+    flags:           justcall_email_cleared, phone_extracted_from_name
+    original name:   + 6596408305
+    original email:  6596408305@justcall.io
+    original phone:  
+    resolved email:  
+    resolved phone:  +6596408305
+
+==============================================================

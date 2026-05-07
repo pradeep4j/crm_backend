@@ -84,7 +84,7 @@ app.use('/webhook/justcall', justCallWebhookRouter);
 
 // server.js — add this middleware BEFORE the route
 
-app.use('/webhook/whatsapp', 
+app.use('/api/webhook/whatsapp', 
   express.urlencoded({ 
     extended: false,
     verify: (req, _res, buf, encoding) => {
@@ -93,7 +93,7 @@ app.use('/webhook/whatsapp',
     }
   })
 );
-app.post('/webhook/whatsapp', handleWhatsAppWebhook);
+app.post('/api/webhook/whatsapp', handleWhatsAppWebhook);
 
 app.use("/api/meta", metaRoute);
 app.use("/api/whatsapp", whatsappRoute);

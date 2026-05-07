@@ -27,10 +27,10 @@
  *    Twilio does not retry unnecessarily.
  */
 
-import twilio                from 'twilio';
+import twilio from 'twilio';
 import { TwilioAccount } from '../models/twilio.model.js';
-import { WhatsAppMessage }   from '../models/whatsapp.model.js';
-import { decrypt }           from '../services/twilio.service.js';
+import { WhatsAppMessage } from '../models/whatsapp.model.js';
+import { decrypt } from '../services/twilio.service.js';
 import crypto from 'crypto';
 import { FanProfile } from '../../../models/fanProfile.js';
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -71,9 +71,9 @@ function ackTwilio(res) {
  * @returns {boolean}
  */
 function isTwilioSignatureValid(authToken, req) {
-  const signature  = req.headers['x-twilio-signature'] || '';
+  const signature = req.headers['x-twilio-signature'] || '';
   const webhookUrl = process.env.TWILIO_WEBHOOK_URL;
-
+  // console.log(webhookUrl);
   // Twilio's algorithm: HMAC-SHA1 of (url + sorted params), base64
   const params = typeof req.rawBody === 'string'
     ? Object.fromEntries(new URLSearchParams(req.rawBody))
@@ -96,20 +96,108 @@ function isTwilioSignatureValid(authToken, req) {
 }
 
 // function isTwilioSignatureValid(authToken, req) {
-//   const signature  = req.headers['x-twilio-signature'] || '';
+//   const signature = req.headers['x-twilio-signature'] || '';
 //   // const webhookUrl = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
 
-//   const webhookUrl = process.env.TWILIO_WEBHOOK_URL 
+//   const webhookUrl = process.env.TWILIO_WEBHOOK_URL
 //     || `${req.protocol}://${req.get('host')}${req.originalUrl}`;
 
 //   console.log("Signature:", signature);
 //   console.log("Webhook URL:", webhookUrl);
-//   // console.log("Raw Body:", req.rawBody); 
+//   // console.log("Raw Body:", req.rawBody);
 
 //   // Pass the RAW body string, not the parsed object
 //   return twilio.validateRequest(authToken, signature, webhookUrl, req.rawBody);
 // }
 
+// function isTwilioSignatureValid(authToken, req) {
+//   const signature = req.headers['x-twilio-signature'] || '';
+//   const webhookUrl = process.env.TWILIO_WEBHOOK_URL;
+
+//   console.log('\n========== TWILIO SIG VALIDATION ==========');
+
+//   // ── 1. Inputs ────────────────────────────────────────────────────────
+//   console.log('\n[1] RAW INPUTS');
+//   console.log('  authToken length     :', authToken?.length);
+//   console.log('  authToken (last 4)   :', authToken?.slice(-4));
+//   console.log('  webhookUrl           :', JSON.stringify(webhookUrl));   // JSON.stringify reveals trailing spaces/newlines
+//   console.log('  received signature   :', signature);
+//   console.log('  Content-Type header  :', req.headers['content-type']);
+
+//   // ── 2. Body source ───────────────────────────────────────────────────
+//   console.log('\n[2] BODY SOURCE');
+//   const usingRawBody = typeof req.rawBody === 'string';
+//   console.log('  req.rawBody present  :', usingRawBody);
+//   if (usingRawBody) {
+//     console.log('  req.rawBody value    :', req.rawBody);
+//   }
+//   console.log('  req.body value       :', JSON.stringify(req.body));
+
+//   // ── 3. Params after parsing ──────────────────────────────────────────
+//   console.log('\n[3] PARAMS');
+//   const params = usingRawBody
+//     ? Object.fromEntries(new URLSearchParams(req.rawBody))
+//     : req.body;
+
+//   const paramKeys = Object.keys(params);
+//   console.log('  param count          :', paramKeys.length);
+//   console.log('  param keys           :', paramKeys);
+//   console.log('  params (full)        :', JSON.stringify(params, null, 2));
+
+//   // ── 4. Sorted keys & param string ────────────────────────────────────
+//   console.log('\n[4] PARAM STRING CONSTRUCTION');
+//   const sortedKeys = paramKeys.sort();
+//   console.log('  sorted keys          :', sortedKeys);
+//   const paramString = sortedKeys.map(k => {
+//     const v = params[k];
+//     console.log(`    "${k}" => "${v}"`);
+//     return `${k}${v}`;
+//   }).join('');
+//   console.log('  paramString          :', JSON.stringify(paramString));   // reveals hidden chars
+
+//   // ── 5. String to sign ────────────────────────────────────────────────
+//   console.log('\n[5] STRING TO SIGN');
+//   // const toSign = webhookUrl + paramString;
+//   const toSign = webhookUrl + (req.rawBody || '');
+//   console.log('  toSign               :', JSON.stringify(toSign));        // full string, hidden chars visible
+//   console.log('  toSign length        :', toSign.length);
+
+//   // ── 6. Manual HMAC (mirrors what Twilio does) ────────────────────────
+//   console.log('\n[6] MANUAL HMAC-SHA1');
+//   const manualExpected = crypto
+//     .createHmac('sha1', authToken)
+//     .update(toSign, 'utf8')
+//     .digest('base64');
+//   console.log('  manual expected      :', manualExpected);
+//   console.log('  received signature   :', signature);
+//   console.log('  manual match         :', manualExpected === signature);
+
+//   // ── 7. twilio.validateRequest ────────────────────────────────────────
+//   console.log('\n[7] twilio.validateRequest()');
+//   const twilioResult = twilio.validateRequestWithBody(authToken, signature, webhookUrl, req.rawBody);
+//   console.log('  result               :', twilioResult);
+
+//   // ── 8. Diagnosis ─────────────────────────────────────────────────────
+//   console.log('\n[8] DIAGNOSIS');
+//   if (manualExpected === signature && !twilioResult) {
+//     console.log('  ⚠ Manual HMAC matches but twilio.validateRequest failed.');
+//     console.log('    → params object passed to validateRequest may differ from what you signed.');
+//   } else if (manualExpected !== signature && twilioResult) {
+//     console.log('  ⚠ Manual HMAC mismatches but twilio.validateRequest passed.');
+//     console.log('    → twilio SDK may be using a different URL or param set internally.');
+//   } else if (!manualExpected !== signature && !twilioResult) {
+//     console.log('  ✗ Both methods failed. Likely causes:');
+//     console.log('    → Wrong webhookUrl (check exact URL Twilio called, including protocol/trailing slash)');
+//     console.log('    → Wrong authToken (check it belongs to the sub-account, not the master account)');
+//     console.log('    → Params mutated before this point (body-parser ran twice, middleware reordered body)');
+//   } else {
+//     console.log('  ✓ Signature valid.');
+//   }
+
+//   console.log('===========================================\n');
+
+//   return twilioResult;
+// }
 /**
  * Looks up the TwilioAccount document whose selectedNumbers include the
  * given `ourNumber` (E.164, without the whatsapp: prefix).
@@ -122,7 +210,7 @@ function isTwilioSignatureValid(authToken, req) {
  */
 async function findAccountByNumber(ourNumber) {
   return TwilioAccount.findOne({
-    isConnected:     true,
+    isConnected: true,
     selectedNumbers: ourNumber,
   }).lean();
 }
@@ -277,17 +365,17 @@ async function handleInboundMessage(req, account, res) {
     MessageSid,
     From,
     To,
-    Body        = '',
-    NumMedia    = '0',
+    Body = '',
+    NumMedia = '0',
     ProfileName = '',
   } = req.body;
 
   const contactNumber = stripWaPrefix(From);   // customer's number
-  const ourNumber     = stripWaPrefix(To);     // our Twilio WhatsApp number
+  const ourNumber = stripWaPrefix(To);     // our Twilio WhatsApp number
 
   // ── Collect media URLs ───────────────────────────────────────────────────
   const mediaCount = parseInt(NumMedia, 10) || 0;
-  const mediaUrls  = [];
+  const mediaUrls = [];
 
   for (let i = 0; i < mediaCount; i++) {
     const url = req.body[`MediaUrl${i}`];
@@ -401,12 +489,12 @@ async function handleStatusCallback(req, account, res) {
     MessageStatus,
     To,
     From,
-    ErrorCode    = null,
+    ErrorCode = null,
     ErrorMessage = null,
   } = req.body;
 
   const $set = { status: MessageStatus };
-  if (ErrorCode)    $set.errorCode    = ErrorCode;
+  if (ErrorCode) $set.errorCode = ErrorCode;
   if (ErrorMessage) $set.errorMessage = ErrorMessage;
   if (MessageStatus === 'delivered' || MessageStatus === 'read') {
     $set.deliveredAt = new Date();
@@ -415,7 +503,7 @@ async function handleStatusCallback(req, account, res) {
   const updatedMessage = await WhatsAppMessage.findOneAndUpdate(
     {
       organizationId: account.organizationId,
-      providerSid:    MessageSid,
+      providerSid: MessageSid,
     },
     {
       $set,
@@ -423,15 +511,15 @@ async function handleStatusCallback(req, account, res) {
       // (rare race condition between API response and status callback).
       $setOnInsert: {
         organizationId: account.organizationId,
-        provider:       'twilio',
-        providerSid:    MessageSid,
-        fromNumber:     stripWaPrefix(From),
-        toNumber:       stripWaPrefix(To),
-        ourNumber:      stripWaPrefix(From),
-        contactNumber:  stripWaPrefix(To),
-        direction:      'outbound',
-        body:           '',
-        sentAt:         new Date(),
+        provider: 'twilio',
+        providerSid: MessageSid,
+        fromNumber: stripWaPrefix(From),
+        toNumber: stripWaPrefix(To),
+        ourNumber: stripWaPrefix(From),
+        contactNumber: stripWaPrefix(To),
+        direction: 'outbound',
+        body: '',
+        sentAt: new Date(),
       },
     },
     { upsert: true, new: true }
@@ -442,8 +530,8 @@ async function handleStatusCallback(req, account, res) {
     req,
     'whatsapp:status_update',
     {
-      messageSid:     MessageSid,
-      status:         MessageStatus,
+      messageSid: MessageSid,
+      status: MessageStatus,
       organizationId: account.organizationId,
     },
     `org:${account.organizationId}`,
@@ -499,7 +587,7 @@ export async function handleWhatsAppWebhook(req, res) {
     // Skip in test environments where TWILIO_SKIP_SIG_VALIDATION=true
     if (process.env.TWILIO_SKIP_SIG_VALIDATION !== 'true') {
       const authToken = decrypt(account.authTokenEncrypted);
-      //  console.log("authToken :", authToken);
+      console.log("authToken :", authToken);
       if (!isTwilioSignatureValid(authToken, req)) {
         console.warn('[WhatsApp Webhook] Invalid Twilio signature — rejecting.');
         return res.status(403).json({ error: 'Forbidden' });

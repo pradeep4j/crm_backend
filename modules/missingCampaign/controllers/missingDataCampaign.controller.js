@@ -159,16 +159,27 @@ export async function generateFormUrl(req, res) {
 
     for (const fan of fansToUpdate) {
       const resolved = resolveMedium(fan);
-      if (!resolved) continue; // silent skip
+      if (!resolved) continue;
       toProcess.push({ fan, resolved });
     }
 
-    if (!toProcess.length) {
+    // ── Limit to 2000 sends ──────────────────────────────────────────────
+    const SEND_LIMIT = 1900;
+    const limitedToProcess = toProcess.slice(0, SEND_LIMIT);
+
+    if (!limitedToProcess.length) {
       return res.status(200).json({
         message: 'No fans with a reachable medium found.',
         counts: { created: 0, soft_deleted: 0 },
       });
     }
+
+    // if (!toProcess.length) {
+    //   return res.status(200).json({
+    //     message: 'No fans with a reachable medium found.',
+    //     counts: { created: 0, soft_deleted: 0 },
+    //   });
+    // }
 
     // 4. Build bulk ops:
     //    a) soft-delete existing active links
@@ -177,7 +188,8 @@ export async function generateFormUrl(req, res) {
     const softDeletes = [];
     const inserts     = [];
 
-    for (const { fan, resolved } of toProcess) {
+    // for (const { fan, resolved } of toProcess) {
+    for (const { fan, resolved } of limitedToProcess) {  // ← was toProcess
       const fanIdStr = fan._id.toString();
 
       // Soft-delete previous active link if one exists
@@ -331,7 +343,7 @@ export async function getAutofillData(req, res) {
         name:     fan.displayName ?? "",
         email:    fan.email ?? "",
         phone:    fan.phone ?? "",
-        location: fan.location ?? "",
+        location: (fan.location[0]?.city || fan.location[0]?.state) ?? "",
         dob:      fan.dob ? fan.dob.toISOString().split("T")[0] : "",
         gender:   fan.gender ?? "",
       },
@@ -353,9 +365,8 @@ export async function getAutofillData(req, res) {
 
 // Absolute path where the CSV lives. Override via env var if needed.
 const CSV_PATH = process.env.SUBMISSIONS_CSV_PATH
-  ?? path.resolve("data", "form_submissions.csv");
+  ?? path.resolve("data", "form_submissions_v2.csv");
 
-// CSV columns — order matters for the header row.
 const CSV_COLUMNS = [
   "submittedAt",
   "fanId",
@@ -367,6 +378,7 @@ const CSV_COLUMNS = [
   "dob",
   "gender",
   "partnerName",
+  "partnerGender",  // ← added
   "eventId",
 ];
 
@@ -438,6 +450,7 @@ export async function submitFormResponse(req, res) {
       dob,
       gender,
       partnerName,
+      partnerGender,
       eventId,
     } = formData;
  
@@ -549,7 +562,7 @@ export async function submitFormResponse(req, res) {
  
     // ── 6. Mark CampaignLink as submitted ──────────────────────────────────
     const now = new Date();
-    const submissionPayload = { name, email, phone, location, dob, gender, partnerName, eventId };
+    const submissionPayload = { name, email, phone, location, dob, gender, partnerName, partnerGender, eventId };
  
     const campaignLink = await CampaignLink.findOneAndUpdate(
       {
@@ -595,6 +608,7 @@ export async function submitFormResponse(req, res) {
         dob,
         gender,
         partnerName,
+        partnerGender,  // ← added
         eventId,
       });
     } catch (csvErr) {

@@ -1,4 +1,5 @@
 import express from 'express';
+import eventRoutes from './eventsPage.route.js';
 import { generateFormUrl, getAutofillData, submitFormResponse } from "../controllers/missingDataCampaign.controller.js";
 
 const router = express.Router();
@@ -11,6 +12,8 @@ router.post("/generate", generateFormUrl);
 router.post("/auto-fill", getAutofillData);
 
 router.post("/missing-data-response", submitFormResponse);
+
+router.use("/events", eventRoutes);
 
 export default router;
 
